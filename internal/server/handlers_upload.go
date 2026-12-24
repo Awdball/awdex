@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -159,18 +160,21 @@ func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
 	fullPath := filepath.Join(s.cfg.RootDir, filepath.FromSlash(strings.TrimPrefix(relPath, "/")))
 	fi, err := os.Stat(fullPath)
 	if err != nil {
+		log.Printf("[delete] stat failed for %q (%q): %v", payload.Path, fullPath, err)
 		http.Error(w, "File not found", http.StatusNotFound)
 		return
 	}
 
 	if fi.IsDir() {
 		if err := os.RemoveAll(fullPath); err != nil {
+			log.Printf("[delete] failed to delete dir %q: %v", fullPath, err)
 			http.Error(w, "Failed to delete directory: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
 		_ = s.database.DeleteDirPrefix(r.Context(), relPath)
 	} else {
 		if err := os.Remove(fullPath); err != nil {
+			log.Printf("[delete] failed to delete file %q: %v", fullPath, err)
 			http.Error(w, "Failed to delete file: "+err.Error(), http.StatusInternalServerError)
 			return
 		}

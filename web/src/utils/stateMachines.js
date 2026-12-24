@@ -22,7 +22,8 @@ export const MODAL_STATES = Object.freeze({
   UPLOAD: 'upload',
   SEARCH: 'search',
   SHARE: 'share',
-  INFO: 'info'
+  INFO: 'info',
+  DELETE: 'delete'
 })
 
 export const DRAG_STATES = Object.freeze({

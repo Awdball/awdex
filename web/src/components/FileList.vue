@@ -161,9 +161,10 @@
                 </button>
                 <button 
                   v-if="!readOnly" 
+                  type="button"
                   class="action-icon-btn is-danger" 
                   title="Delete" 
-                  @click="$emit('delete', item)"
+                  @click.stop.prevent="$emit('delete', item)"
                 >
                   <Trash2 :size="15" />
                 </button>
@@ -228,9 +229,10 @@
 
           <div class="card-actions" :class="{ 'is-dir': item.is_dir }" @click.stop>
             <button 
+              type="button"
               class="card-btn" 
               title="Share Public Link" 
-              @click="$emit('share', item)"
+              @click.stop.prevent="$emit('share', item)"
             >
               <Share2 :size="15" />
             </button>
@@ -244,13 +246,23 @@
                 <Download :size="15" />
               </a>
               <button 
+                type="button"
                 class="card-btn" 
                 title="Preview" 
-                @click="$emit('preview', item)"
+                @click.stop.prevent="$emit('preview', item)"
               >
                 <Eye :size="15" />
               </button>
             </template>
+            <button 
+              v-if="!readOnly"
+              type="button"
+              class="card-btn is-danger" 
+              title="Delete" 
+              @click.stop.prevent="$emit('delete', item)"
+            >
+              <Trash2 :size="15" />
+            </button>
           </div>
         </div>
       </div>
@@ -620,11 +632,11 @@ th:hover {
   color: var(--text-main);
 }
 
-.th-name { width: 52%; }
-.th-date { width: 18%; }
-.th-size { width: 12%; }
-.th-type { width: 10%; }
-.th-actions { width: 8%; text-align: right; }
+.th-name { width: auto; }
+.th-date { width: 160px; }
+.th-size { width: 100px; }
+.th-type { width: 88px; }
+.th-actions { width: 148px; text-align: right; }
 
 .table-row {
   cursor: pointer;
@@ -730,8 +742,15 @@ td {
   transition: opacity 0.15s;
 }
 
-.table-row:hover .row-actions {
+.table-row:hover .row-actions,
+.table-row:focus-within .row-actions {
   opacity: 1;
+}
+
+@media (hover: none) {
+  .row-actions {
+    opacity: 1;
+  }
 }
 
 .action-icon-btn {
@@ -911,8 +930,8 @@ td {
 }
 
 .card-actions {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  display: flex;
+  align-items: center;
   gap: 4px;
   width: 100%;
   padding-top: 6px;
@@ -920,12 +939,9 @@ td {
   margin-top: auto;
 }
 
-.card-actions.is-dir {
-  grid-template-columns: 1fr;
-}
-
 .card-btn {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   height: 28px;
   border-radius: var(--radius-sm);
   color: var(--text-muted);
@@ -939,6 +955,11 @@ td {
 .card-btn:hover {
   background-color: var(--bg-surface-hover);
   color: var(--text-main);
+}
+
+.card-btn.is-danger:hover {
+  background-color: rgba(239, 68, 68, 0.12);
+  color: #ef4444;
 }
 
 /* 3. Compact Icons View */
@@ -1014,12 +1035,17 @@ td {
 
   .th-name,
   .td-name {
-    width: calc(100% - 92px);
+    width: calc(100% - 132px);
   }
 
   .th-actions,
   .td-actions {
-    width: 92px;
+    width: 132px;
+  }
+
+  .action-icon-btn {
+    width: 26px;
+    height: 26px;
   }
 
   .file-name {

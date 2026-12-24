@@ -150,6 +150,35 @@
       :info="serverInfo" 
       @close="closeModal" 
     />
+
+    <!-- Delete Confirmation Modal -->
+    <div 
+      v-if="activeModal === MODAL_STATES.DELETE && deleteTargetItem" 
+      class="delete-modal-backdrop" 
+      @click.self="!isDeleting && closeModal()"
+    >
+      <div class="delete-modal-card" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+        <div class="delete-modal-header">
+          <AlertCircle :size="20" class="delete-modal-icon" />
+          <h3 id="delete-modal-title">Delete {{ deleteTargetItem.is_dir ? 'Folder' : 'File' }}</h3>
+        </div>
+        <p class="delete-modal-body">
+          Are you sure you want to permanently delete <strong>{{ deleteTargetItem.name }}</strong>?
+          <span v-if="deleteTargetItem.is_dir" class="delete-modal-warn">
+            All files and subfolders inside it will also be removed.
+          </span>
+        </p>
+        <p v-if="deleteError" class="delete-modal-error">{{ deleteError }}</p>
+        <div class="delete-modal-actions">
+          <button type="button" class="delete-btn-cancel" :disabled="isDeleting" @click="closeModal">
+            Cancel
+          </button>
+          <button type="button" class="delete-btn-confirm" :disabled="isDeleting" @click="confirmDeleteItem">
+            {{ isDeleting ? 'Deleting...' : 'Delete' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -220,6 +249,9 @@ const activeModal = ref(MODAL_STATES.NONE)
 const selectedItem = ref(null)
 const previewItem = ref(null)
 const shareTargetItem = ref(null)
+const deleteTargetItem = ref(null)
+const isDeleting = ref(false)
+const deleteError = ref('')
 const pendingDroppedFiles = ref([])
 const serverInfo = ref(null)
 
@@ -235,6 +267,10 @@ function closeModal() {
     pendingDroppedFiles.value = []
   } else if (activeModal.value === MODAL_STATES.SHARE) {
     shareTargetItem.value = null
+  } else if (activeModal.value === MODAL_STATES.DELETE) {
+    deleteTargetItem.value = null
+    deleteError.value = ''
+    isDeleting.value = false
   }
   activeModal.value = MODAL_STATES.NONE
   syncAgentState({ activeModal: MODAL_STATES.NONE })
@@ -436,14 +472,27 @@ function navigateTo(path) {
   loadDirectory(path)
 }
 
-async function handleDeleteItem(item) {
-  if (!confirm(`Are you sure you want to delete "${item.name}"?`)) return
+function handleDeleteItem(item) {
+  if (!item || serverInfo.value?.read_only) return
+  deleteTargetItem.value = item
+  deleteError.value = ''
+  isDeleting.value = false
+  openModal(MODAL_STATES.DELETE)
+}
+
+async function confirmDeleteItem() {
+  const item = deleteTargetItem.value
+  if (!item || isDeleting.value) return
+  isDeleting.value = true
+  deleteError.value = ''
   try {
     await deleteItem(item.path)
+    closeModal()
     loadDirectory(currentPath.value)
     refreshServerInfo()
   } catch (err) {
-    alert('Failed to delete: ' + err.message)
+    deleteError.value = 'Failed to delete: ' + (err?.message || 'Unknown error')
+    isDeleting.value = false
   }
 }
 
@@ -736,5 +785,114 @@ onUnmounted(() => {
   gap: 16px;
   color: var(--primary);
   box-shadow: var(--shadow-xl);
+}
+
+.delete-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1200;
+  padding: 16px;
+}
+
+.delete-modal-card {
+  width: 100%;
+  max-width: 420px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.delete-modal-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.delete-modal-header h3 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.delete-modal-icon {
+  color: #ef4444;
+  flex-shrink: 0;
+}
+
+.delete-modal-body {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  word-break: break-word;
+}
+
+.delete-modal-body strong {
+  color: var(--text-main);
+}
+
+.delete-modal-warn {
+  display: block;
+  margin-top: 8px;
+  color: #f59e0b;
+}
+
+.delete-modal-error {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background-color: rgba(239, 68, 68, 0.12);
+  color: #ef4444;
+  font-size: 12px;
+}
+
+.delete-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.delete-btn-cancel,
+.delete-btn-confirm {
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.15s, background-color 0.15s;
+}
+
+.delete-btn-cancel {
+  background-color: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+}
+
+.delete-btn-cancel:hover:not(:disabled) {
+  background-color: var(--bg-surface-hover);
+}
+
+.delete-btn-confirm {
+  background-color: #ef4444;
+  border: 1px solid #ef4444;
+  color: #ffffff;
+}
+
+.delete-btn-confirm:hover:not(:disabled) {
+  background-color: #dc2626;
+}
+
+.delete-btn-cancel:disabled,
+.delete-btn-confirm:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 </style>
